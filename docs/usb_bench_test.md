@@ -504,7 +504,7 @@ cansend can0 18EA2A2B#14F001       # ISO request for 126996 to address 42
 | 2026-12-01 | — | backbone | E2 wiring | Pass | Ω: not measured. Wiring proven by a D32→D27 loopback through the VP230; sending needed the TWAI-driver firmware (SailinGrace-esp32 #3) |
 | 2026-12-01 | — | backbone | E3 three nodes | Pass | reader vs boat Pi rates: 42.1 / 42.2 frames/s, same PGN set (4 × 10 Hz, 2 × 1 Hz), source 42; error counters unchanged; boat Pi RX dropped 0 |
 | 2026-12-01 | — | backbone | E4 decode / SignalK / app | Pass (SignalK); app not run | product name shown? Y, after a manual 126996 request. Values match the script, all from `nmea2000.42`. P6 waits on the laptop SailinGrace |
-| 2026-12-01 | — | backbone | E5 faults | Partial | Reset: Pass (new `18EEFF2A`, data resumes). Address conflict: Pass (`n2k_sim.py` moved to 43). Unplug the boat Pi: not yet run |
+| 2026-12-01 | — | backbone | E5 faults | Pass | Reset: Pass (new `18EEFF2A`, data resumes). Address conflict: Pass (`n2k_sim.py` moved to 43). Unplug the boat Pi (2026-12-06): Pass, 0 ESP32 WARNs, no reader gap over 0.25 s, SignalK stale ~28 s then fresh; the boat Pi came back error-passive and stayed so while receiving normally |
 
 When P1–P7 and E1–E5 pass, the Pi's N2K path is proven on the bench with
 an independent bus reader. That covers [bench_test.md](bench_test.md)
