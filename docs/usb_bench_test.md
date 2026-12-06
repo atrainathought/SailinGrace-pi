@@ -497,7 +497,7 @@ cansend can0 18EA2A2B#14F001       # ISO request for 126996 to address 42
 | | | | P3 frames | | rates: |
 | | | | P4 decode | | |
 | | | | P5 SignalK | | |
-| | | | P6 SailinGrace | | mDNS offered the Pi? Y / N |
+| 2026-12-06 | Linux | WiFi (laptop) / backbone | P6 SailinGrace | Pass (API) | mDNS offered the Pi? Y. Master `0d8e070`, `INGEST_SOURCE=synthetic`, ESP32 as source. Pre-race check green for setup C, feed, data, GPS, clock. AWS 10→20 kn, AWA +30/+45/−30, SOG 7.0, BSP 6.5; COG crossed north with no step over 2°. Dashboard not viewed |
 | | | | P7 faults | | |
 | | | | P8 golden log | | file: |
 | 2026-12-01 | — | backbone | E1 ESP32 alone | Pass | port: /dev/ttyUSB0; DevKit, `-e esp32dev` |
