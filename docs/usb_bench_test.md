@@ -405,7 +405,7 @@ Laptop connections: boat Pi (USB-C) + ESP32 (USB).
 
 ```bash
 cd SailinGrace-esp32/firmware-n2ksim
-pio run -t upload                   # auto-detects the port; or --upload-port /dev/ttyUSB0 / COM5
+pio run -t upload                   # Feather; a DevKit needs -e esp32dev. Port: auto, or --upload-port /dev/ttyUSB0 / COM5
 pio device monitor                  # 115200
 ```
 
@@ -438,6 +438,11 @@ unpopulated and on a short bench it makes no difference.
 Measure **~60 Ω** across H/L again. With power on, H and L should each be
 ≈ 2.5 V.
 
+If the `WARN`s don't stop and neither Pi sees a frame or an error, check
+that the firmware has the TWAI-driver backend (SailinGrace-esp32 PR #3,
+`src/N2kTwai.h`). The earlier `NMEA2000_esp32` backend never transmitted on
+an ESP32-D0WD-V3 (rev 3.1), with correct wiring.
+
 ### E3 — Three nodes: frames, independently checked
 
 ESP32 serial: the `WARN`s stop, and `src=42` is shown.
@@ -465,6 +470,13 @@ script truth. Phase 2 adds:
       multi-frame message) and the ESP32 answers.
 - [ ] The values in the P5 table match exactly as before
 
+signalk-server may not ask for the product info itself (it didn't on
+2026-12-01). Ask for it from the boat Pi, and the name appears:
+
+```bash
+cansend can0 18EA2A2B#14F001       # ISO request for 126996 to address 42
+```
+
 ### E5 — Faults with three nodes
 
 | Test | Do | Pass |
@@ -488,11 +500,11 @@ script truth. Phase 2 adds:
 | | | | P6 SailinGrace | | mDNS offered the Pi? Y / N |
 | | | | P7 faults | | |
 | | | | P8 golden log | | file: |
-| | | | E1 ESP32 alone | | port: ___ |
-| | | | E2 wiring | | Ω: ___ |
-| | | | E3 three nodes | | reader vs boat Pi rates: |
-| | | | E4 decode / SignalK / app | | product name shown? Y / N |
-| | | | E5 faults | | |
+| 2026-12-01 | — | backbone | E1 ESP32 alone | Pass | port: /dev/ttyUSB0; DevKit, `-e esp32dev` |
+| 2026-12-01 | — | backbone | E2 wiring | Pass | Ω: not measured. Wiring proven by a D32→D27 loopback through the VP230; sending needed the TWAI-driver firmware (SailinGrace-esp32 #3) |
+| 2026-12-01 | — | backbone | E3 three nodes | Pass | reader vs boat Pi rates: 42.1 / 42.2 frames/s, same PGN set (4 × 10 Hz, 2 × 1 Hz), source 42; error counters unchanged; boat Pi RX dropped 0 |
+| 2026-12-01 | — | backbone | E4 decode / SignalK / app | Pass (SignalK); app not run | product name shown? Y, after a manual 126996 request. Values match the script, all from `nmea2000.42`. P6 waits on the laptop SailinGrace |
+| 2026-12-01 | — | backbone | E5 faults | Pass | Reset: Pass (new `18EEFF2A`, data resumes). Address conflict: Pass (`n2k_sim.py` moved to 43). Unplug the boat Pi (2026-12-06): Pass, 0 ESP32 WARNs, no reader gap over 0.25 s, SignalK stale ~28 s then fresh; the boat Pi came back error-passive and stayed so while receiving normally |
 
 When P1–P7 and E1–E5 pass, the Pi's N2K path is proven on the bench with
 an independent bus reader. That covers [bench_test.md](bench_test.md)
