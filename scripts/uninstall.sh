@@ -27,7 +27,8 @@
 #     run those from PowerShell separately if installed via wsl2.md
 #   - Revert setup_pi.sh's system changes (you may still want them):
 #     config.txt PiCAN-M + USB-C gadget blocks, cmdline.txt
-#     modules-load=dwc2,g_ether, /etc/systemd/network/80-can.network,
+#     modules-load=dwc2, sg-usb-gadget.service + its modprobe.d MACs,
+#     /etc/systemd/network/80-can.network,
 #     the "sg-usb" NetworkManager connection, signalk-server "sg-*"
 #     connections (remove the last two via nmcli / the admin UI)
 #
