@@ -356,12 +356,14 @@ It binds `0.0.0.0:8080`, so it's reachable however you connect:
 | Ethernet | `http://<pi-hostname>.local:8080` |
 | The Pi's WiFi AP | `http://10.42.0.1:8080` (or `.local`) |
 
-**The USB-C one-cable trick.** The Pi 4's USB-C port is power-in **and** a USB 2.0 OTG (gadget) port. `setup_pi.sh` enables gadget mode (`dtoverlay=dwc2,dr_mode=peripheral` in `config.txt`, `modules-load=dwc2,g_ether` in `cmdline.txt`, applied on the next reboot) and gives `usb0` a fixed address with DHCP (NetworkManager *shared*, `10.55.0.1/24`). So a single USB-C cable from your laptop to the Pi:
+**The USB-C one-cable trick.** The Pi 4's USB-C port is power-in **and** a USB 2.0 OTG (gadget) port. `setup_pi.sh` enables gadget mode (`dtoverlay=dwc2,dr_mode=peripheral` in `config.txt`, `modules-load=dwc2` in `cmdline.txt`, applied on the next reboot) and gives `usb0` a fixed address with DHCP (NetworkManager *shared*, `10.55.0.1/24`). So a single USB-C cable from your laptop to the Pi:
 
 - **powers the Pi** (no separate supply at the bench — the UPS HAT isn't needed for setup), and
 - **appears as a USB-ethernet adapter** on the laptop, which gets a `10.55.0.x` lease automatically.
 
 Plug in → browse to `http://10.55.0.1:8080`. No WiFi, no router, no admin UI.
+
+The USB-ethernet driver (`g_ether`) loads from `sg-usb-gadget.service` once NetworkManager is up, about 40 s after boot. Loaded earlier, from `cmdline.txt`, the link came up one-way after a reboot. Its MAC addresses are fixed from the Pi's serial number (`/etc/modprobe.d/sg-usb-gadget.conf`), so the laptop sees the same adapter every boot.
 
 **Access.** The cable is the credential: over USB-C (and on the Pi itself) the page needs nothing. From any other network — ethernet, the boat WiFi, the Pi's AP — the page asks once for the **setup token**, which `setup_pi.sh` generates into `/etc/sailingrace/config-token` (root-only) and prints at the end of its run. Show it again with `sudo cat /etc/sailingrace/config-token`; delete the file and re-run `setup_pi.sh` to rotate it. Without a token file, the UI only works over the cable. The token travels in a request header, so another website open in your browser can't drive the Pi's API.
 

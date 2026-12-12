@@ -1,0 +1,12 @@
+[Unit]
+Description=USB-C gadget network (g_ether), loaded once NetworkManager can take usb0
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/modprobe g_ether
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

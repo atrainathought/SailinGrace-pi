@@ -310,15 +310,37 @@ if [ "$HAVE_REPO" = 1 ] && [ -f "$SCRIPT_DIR/pi/config_server.py" ]; then
 # SailinGrace USB-C gadget (laptop one-cable power + network for setup)
 dtoverlay=dwc2,dr_mode=peripheral
 EOF
+  # cmdline.txt loads only dwc2; g_ether comes from sg-usb-gadget.service,
+  # after NetworkManager. Loaded at boot, the gadget enumerates on the laptop
+  # before NetworkManager takes usb0, and the link stays one-way (laptop → Pi
+  # stalls) until the module is reloaded. Older installs had g_ether here.
   CMDLINE=/boot/firmware/cmdline.txt
-  if [ -f "$CMDLINE" ] && ! grep -q "modules-load=dwc2" "$CMDLINE"; then
-    log "adding dwc2,g_ether to $CMDLINE"
+  if [ -f "$CMDLINE" ] && grep -q "modules-load=dwc2,g_ether" "$CMDLINE"; then
+    log "moving g_ether out of $CMDLINE (loaded by sg-usb-gadget.service now)"
+    sudo sed -i 's/modules-load=dwc2,g_ether/modules-load=dwc2/' "$CMDLINE"
+  elif [ -f "$CMDLINE" ] && ! grep -q "modules-load=dwc2" "$CMDLINE"; then
+    log "adding dwc2 to $CMDLINE"
     if grep -qw rootwait "$CMDLINE"; then
-      sudo sed -i 's/\brootwait\b/rootwait modules-load=dwc2,g_ether/' "$CMDLINE"
+      sudo sed -i 's/\brootwait\b/rootwait modules-load=dwc2/' "$CMDLINE"
     else  # no rootwait token — append to the single cmdline line
-      sudo sed -i '1 s/$/ modules-load=dwc2,g_ether/' "$CMDLINE"
+      sudo sed -i '1 s/$/ modules-load=dwc2/' "$CMDLINE"
     fi
   fi
+
+  # Fixed gadget MACs, from the Pi's serial: g_ether otherwise picks new ones
+  # each boot and the laptop makes a new interface + connection every time.
+  SERIAL8=$(tr -d '\0' </proc/device-tree/serial-number 2>/dev/null | tail -c 8)
+  if [[ "$SERIAL8" =~ ^[0-9a-fA-F]{8}$ ]]; then
+    MAC4=$(echo "$SERIAL8" | tr 'A-F' 'a-f' | sed 's/../&:/g; s/:$//')
+    echo "options g_ether dev_addr=02:5a:$MAC4 host_addr=02:5b:$MAC4" \
+      | sudo tee /etc/modprobe.d/sg-usb-gadget.conf >/dev/null
+  else
+    warn "no Pi serial number — the gadget gets random MACs each boot"
+  fi
+  install_unit "$SCRIPT_DIR/systemd/sg-usb-gadget.service"
+  sudo systemctl daemon-reload
+  sudo systemctl enable sg-usb-gadget >/dev/null 2>&1 \
+    || warn "couldn't enable sg-usb-gadget.service — the USB-C link won't come up"
 
   # Trixie's NetworkManager ships 85-nm-unmanaged.rules, which marks every
   # USB gadget interface (DEVTYPE=gadget) unmanaged — sg-usb below would
