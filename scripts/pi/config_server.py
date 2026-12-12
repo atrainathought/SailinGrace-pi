@@ -106,6 +106,7 @@ PAGE = """<!doctype html><html><head><meta charset=utf-8>
  h1{font-size:1.3rem} h2{font-size:1.05rem;margin-top:1.6rem;border-bottom:1px solid #d8e0ea;padding-bottom:.3rem}
  button{font:inherit;padding:.45rem .9rem;border:1px solid #2a6;border-radius:7px;background:#2a6;color:#fff;cursor:pointer}
  button.sec{background:#fff;color:#2a6}
+ button:disabled{opacity:.55;cursor:wait}
  input,select{font:inherit;padding:.4rem;border:1px solid #b8c4d2;border-radius:6px}
  pre{background:#0d1b2a;color:#cfe;padding:.7rem;border-radius:7px;overflow:auto;white-space:pre-wrap;font-size:13px}
  .row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.5rem 0}
@@ -116,25 +117,25 @@ PAGE = """<!doctype html><html><head><meta charset=utf-8>
 
 <h2>1 · Join the boat WiFi</h2>
 <small>Do this over an ethernet/USB link so the WiFi radio is free to join the boat network.</small>
-<div class=row><button class=sec onclick=scanWifi()>Scan networks</button></div>
+<div class=row><button class=sec onclick=run(this,scanWifi)>Scan networks</button></div>
 <div id=wifilist></div>
 <div class=row>
   <input id=ssid placeholder="SSID"> <input id=pw type=password placeholder="password">
-  <button onclick=joinWifi()>Join</button>
+  <button onclick=run(this,joinWifi)>Join</button> <span id=joinres></span>
 </div>
 
 <h2>2 · Discover live signals</h2>
 <div class=row>
   <label><input type=checkbox id=sweep> sweep subnet (find Expedition TCP)</label>
-  <button onclick=discover()>Scan channels</button>
-  <button class=sec onclick=capture()>Capture for parsing</button>
+  <button onclick=run(this,discover)>Scan channels</button>
+  <button class=sec onclick=run(this,capture)>Capture for parsing</button>
 </div>
 <div id=sources></div>
 
 <h2>3 · Wire the relay</h2>
 <div class=row>
   <select id=source></select>
-  <button onclick=apply_()>Apply &amp; verify</button>
+  <button onclick=run(this,apply_)>Apply &amp; verify</button>
 </div>
 <pre id=log>—</pre>
 
@@ -151,6 +152,9 @@ async function call(p,opt){
     tok=t.trim(); try{sessionStorage.setItem('sg-token',tok)}catch(e){}
   }
 }
+// Grey the button out while its request runs; the log box is far below.
+async function run(b,f){const t=b.textContent;b.disabled=true;b.textContent=t+' …';
+  try{await f()}catch(e){log(String(e))}finally{b.disabled=false;b.textContent=t}}
 const jget = p => call(p,{});
 const jpost = (p,b) => call(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});
 
@@ -170,8 +174,10 @@ async function scanWifi(){log('scanning WiFi…');const r=await jget('/api/wifi/
     const sm=document.createElement('small');sm.textContent=`${n.signal}% ${n.security}`;
     row.append(b,' ',sm);list.appendChild(row);});
   log(r);}
-async function joinWifi(){log('joining…');
-  const r=await jpost('/api/wifi/join',{ssid:ssid.value,password:pw.value});log(r);status();}
+async function joinWifi(){const res=document.getElementById('joinres');
+  res.className='';res.textContent='joining (up to ~90s)…';log('joining…');
+  const r=await jpost('/api/wifi/join',{ssid:ssid.value,password:pw.value});log(r);
+  res.className=r.ok?'ok':'bad';res.textContent=r.ok?'✓ joined':'✗ '+(r.error||'not joined — see the log below');status();}
 async function discover(){log('scanning channels (can take ~20s)…');
   const r=await jget('/api/discover?sweep='+(sweep.checked?1:0));
   const sel=document.getElementById('source');sel.innerHTML='';
@@ -357,11 +363,11 @@ class Handler(BaseHTTPRequestHandler):
             ssid, pw = body.get("ssid", ""), body.get("password", "")
             if not ssid:
                 return self._send(400, {"error": "ssid required"})
-            # Password via the environment, not join_wifi.sh's argv. nmcli
-            # still receives it as an argument for the length of the join
-            # (backlog PI-4).
+            # Password via the environment, not join_wifi.sh's argv. A join
+            # that fails restores the previous connection, which can take
+            # ~90 s in all; don't kill it partway.
             rc, out, err = _run(["bash", JOIN_WIFI, ssid, "--password-env"],
-                                env_extra={"WIFI_PASSWORD": pw}, timeout=60)
+                                env_extra={"WIFI_PASSWORD": pw}, timeout=150)
             return self._send(200, {"ok": rc == 0, "output": (out + err).strip()})
         if path == "/api/apply":
             src = body.get("source", "")

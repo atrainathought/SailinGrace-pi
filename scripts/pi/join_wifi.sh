@@ -77,14 +77,60 @@ esac
 
 [ -n "$SSID" ] || { echo "ERROR: SSID required (or use --scan / --status)." >&2; exit 2; }
 
-# Try to associate; returns 0 on success. Deletes a failed profile so the
-# next attempt starts clean (a half-created connection blocks retries).
+# Try to associate; returns 0 on success.
+#
+# A network with no saved profile goes through `device wifi connect`; a
+# failed profile is deleted so the next attempt starts clean.
+#
+# A network that already has a saved profile can't go that way: nmcli then
+# updates the saved profile in place, which NetworkManager 1.52 rejects
+# ("802-11-wireless-security.key-mgmt: property is missing"). Instead the
+# password is tried on a temporary profile, handed over via passwd-file (not
+# argv). The saved profile is only replaced once the new one is connected,
+# so a wrong password leaves the working profile untouched and back up.
+TMP_PROFILE="sg-join-tmp"
 attempt() {
-  local ssid="$1" pw="$2"
-  if nmcli device wifi connect "$ssid" password "$pw" ifname "$IFACE" >/dev/null 2>&1; then
+  local ssid="$1" pw="$2" u old="" key="" was_active=""
+  for u in $(nmcli -t -f UUID,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}'); do
+    if [ "$(nmcli -g 802-11-wireless.ssid connection show "$u")" = "$ssid" ]; then
+      old="$old $u"
+    fi
+  done
+
+  if [ -z "$old" ]; then
+    if nmcli device wifi connect "$ssid" password "$pw" ifname "$IFACE" >/dev/null 2>&1; then
+      return 0
+    fi
+    nmcli connection delete "$ssid" >/dev/null 2>&1 || true
+    return 1
+  fi
+
+  for u in $old; do
+    if [ -z "$key" ]; then
+      key=$(nmcli -g 802-11-wireless-security.key-mgmt connection show "$u")
+    fi
+    if [ "$(nmcli -g GENERAL.DEVICES connection show "$u" 2>/dev/null)" = "$IFACE" ]; then
+      was_active="$u"
+    fi
+  done
+  nmcli connection delete "$TMP_PROFILE" >/dev/null 2>&1 || true
+  nmcli connection add type wifi con-name "$TMP_PROFILE" ifname "$IFACE" ssid "$ssid" \
+    connection.autoconnect no wifi-sec.key-mgmt "${key:-wpa-psk}" >/dev/null
+  if nmcli --wait 45 connection up "$TMP_PROFILE" \
+       passwd-file <(printf '802-11-wireless-security.psk:%s\n' "$pw") >/dev/null 2>&1; then
+    if [ -z "$(nmcli -s -g 802-11-wireless-security.psk connection show "$TMP_PROFILE")" ]; then
+      nmcli connection modify "$TMP_PROFILE" 802-11-wireless-security.psk "$pw"
+    fi
+    for u in $old; do nmcli connection delete "$u" >/dev/null 2>&1 || true; done
+    nmcli connection modify "$TMP_PROFILE" connection.id "$ssid" connection.autoconnect yes
     return 0
   fi
-  nmcli connection delete "$ssid" >/dev/null 2>&1 || true
+  nmcli connection delete "$TMP_PROFILE" >/dev/null 2>&1 || true
+  if [ -n "$was_active" ]; then
+    # ifname: a profile not bound to a radio could otherwise come back on
+    # another one (e.g. a USB dongle), with a different address.
+    nmcli --wait 45 connection up "$was_active" ifname "$IFACE" >/dev/null 2>&1 || true
+  fi
   return 1
 }
 
