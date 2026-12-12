@@ -161,6 +161,8 @@ Alternatives if your signalk-server version doesn't have that toggle:
   ```
 - **Access request flow**: start SailinGrace without a token; approve via Security → Access Requests when the WebSocket client requests access.
 
+**Write access, for SailinGrace's Signal K publisher.** With *Publish to Signal K* on (SailinGrace Settings → System, off by default), SailinGrace writes its route and performance targets back into signalk-server so displays can show them. The first time, it sends an access request: approve it under **Security → Access Requests** with **read/write** permission. Check with `curl -s http://localhost:3000/signalk/v1/api/vessels/self/performance` once a route is running.
+
 ### 5. Launch SailinGrace
 
 **Combination C (recommended)** — the Pi is the signal hub, SailinGrace runs on a laptop. Install on the laptop via [install_native.md](https://github.com/atrainathought/SailinGrace/blob/master/docs/install_native.md) (`bash scripts/install_native.sh` in the SailinGrace clone — no Docker) or [install_docker.md](https://github.com/atrainathought/SailinGrace/blob/master/docs/install_docker.md). Sign in as **admin**, then in Settings → Network set `ws://<pi>.local:3000/signalk/v1/stream?subscribe=self` and save — it applies live, no restart. Pi side: **nothing more to do**.
