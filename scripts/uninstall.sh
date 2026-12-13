@@ -6,6 +6,8 @@
 #   0. With --archive-logs / --archive-dir: archives first (step 3 below)
 #   1. Stops + disables sailingrace + sailingrace-logger + ups-monitor
 #      systemd units; removes the unit files
+#      (and SailinGrace's own user unit, if setup_pi.sh installed it with
+#      SAILINGRACE_DIR, via its install_native.sh --uninstall; keeps its data)
 #   2. Removes the data/license.json + data/settings.json overrides
 #      (operator-editable config — anything actually generated stays)
 #   3. Optionally archives ~/sailingrace-logs/ + data/ to
@@ -143,6 +145,14 @@ for unit in sailingrace sailingrace-logger sailingrace-config ups-monitor; do
   fi
 done
 do_or_say "systemctl daemon-reload"      sudo systemctl daemon-reload
+# SailinGrace itself, if setup_pi.sh installed it (SAILINGRACE_DIR): its own
+# uninstaller removes the user unit and keeps its data, venv and config.
+SG_DIR="${SAILINGRACE_DIR:-$RUN_HOME/SailinGrace}"
+if [[ -f "$RUN_HOME/.config/systemd/user/sailingrace.service" && -f "$SG_DIR/scripts/install_native.sh" ]]; then
+  do_or_say "remove the SailinGrace user unit ($SG_DIR/scripts/install_native.sh --uninstall; keeps its data)" \
+    sudo -u "$RUN_USER" XDG_RUNTIME_DIR="/run/user/$(id -u "$RUN_USER")" \
+    bash "$SG_DIR/scripts/install_native.sh" --uninstall
+fi
 
 # ── 3. operator-editable config overrides ───────────────────────────
 
