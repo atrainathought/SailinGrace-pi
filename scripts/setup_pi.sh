@@ -14,6 +14,8 @@
 #   5. Installs the Waveshare UPS HAT (D) monitor systemd unit (only when
 #      the script is run from inside a SailinGrace repo clone that has
 #      scripts/systemd/ups-monitor.service)
+#   6. Optional, SAILINGRACE_DIR=<SailinGrace checkout>: installs SailinGrace
+#      itself on the Pi (combinations A/B) via its install_native.sh
 #
 # What this does NOT do (do these manually):
 #   - Hostname / Wi-Fi (use the Pi Imager customize step, or raspi-config)
@@ -377,6 +379,25 @@ EOF
     || warn "config UI didn't start yet — enabled for next boot"
   log "→ config UI: http://10.55.0.1:8080 (USB-C cable) or http://$(hostname).local:8080"
   log "→ USB-C gadget activates after the reboot below"
+fi
+
+# ── 10. SailinGrace on the Pi (combinations A/B, opt-in) ─────────────
+# SAILINGRACE_DIR=~/SailinGrace runs that checkout's install_native.sh, which
+# installs SailinGrace with an auto-start user unit on :8000. The main repo
+# is private, so clone it yourself first (docs/install_rpi.md §5). The user
+# unit needs the login user's own systemd session, so this runs only when
+# setup runs as that user, not under sudo.
+if [ -n "${SAILINGRACE_DIR:-}" ]; then
+  if [ ! -f "$SAILINGRACE_DIR/scripts/install_native.sh" ]; then
+    warn "SAILINGRACE_DIR=$SAILINGRACE_DIR has no scripts/install_native.sh — SailinGrace not installed"
+  elif [ "$(id -un)" != "$RUN_USER" ]; then
+    warn "SailinGrace not installed: run setup as $RUN_USER (not under sudo), or run:"
+    warn "    bash $SAILINGRACE_DIR/scripts/install_native.sh"
+  else
+    log "installing SailinGrace from $SAILINGRACE_DIR"
+    bash "$SAILINGRACE_DIR/scripts/install_native.sh" \
+      || warn "SailinGrace install failed — see the output above; re-run setup to retry"
+  fi
 fi
 
 # ── done ─────────────────────────────────────────────────────────────

@@ -180,6 +180,10 @@ bash scripts/install_native.sh          # add --system for a system-wide unit
 #   (applies live, no restart)
 ```
 
+Or let `setup_pi.sh` do the install step: `SAILINGRACE_DIR=~/SailinGrace bash scripts/setup_pi.sh` (as your login user, not under `sudo`) runs the same `install_native.sh` after the hub setup. `uninstall.sh` removes that unit again and keeps SailinGrace's data.
+
+**Will it fit?** The Pi 4 benchmark (SailinGrace backlog SYS-3, 2026-12-06) ran the quick route in 50–54 s beside the hub with CAN traffic and a weather collector, against a 60 s budget, with nothing dropped on `can0`. The robust (ensemble) route took 736 s, so it stays on a laptop or the cloud. The margin is thin: a hot Pi in an enclosure throttles at 80 °C, and that run hasn't been done yet.
+
 Set the admin password straight away: until you do, every device on the WiFi is admin. After that, everyone else gets the read-only **viewer** profile; changing settings, boats or routes needs **admin**. Docker ([install_docker.md](https://github.com/atrainathought/SailinGrace/blob/master/docs/install_docker.md)) also works if you prefer it.
 
 ## Manual command reference (what the script does for you)
